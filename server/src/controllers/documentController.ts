@@ -1,17 +1,17 @@
 import { Request, Response } from 'express';
 import multer from 'multer';
-import path from 'path';
 import fs from 'fs';
+import path from 'path';
 import DocumentModel from '../models/Document';
 import { sendSuccess, sendError } from '../utils/response';
+import { uploadsDir } from '../utils/uploadsPath';
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    const uploadDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
     }
-    cb(null, uploadDir);
+    cb(null, uploadsDir);
   },
   filename: (_req, file, cb) => {
     const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
@@ -61,7 +61,7 @@ export const deleteDocument = async (req: any, res: Response) => {
     if (!document) {
       return sendError(res, 404, 'Document not found');
     }
-    const filePath = path.join(__dirname, '../../uploads', path.basename(document.fileUrl));
+    const filePath = path.join(uploadsDir, path.basename(document.fileUrl));
     if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     await document.deleteOne();
     return sendSuccess(res, 200, 'Document deleted successfully', null);
