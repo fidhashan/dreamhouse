@@ -146,22 +146,20 @@ cd client
 npm run build && npm run preview
 ```
 
-## Deployment (Vercel + Render + MongoDB Atlas)
+## Deployment (Vercel + MongoDB Atlas)
 
-**1. Database** — use a MongoDB Atlas connection string (or your own instance). Whitelist `0.0.0.0/0` in Atlas Network Access (or Render's static IPs) so Render can reach it.
+Both the frontend and the backend deploy to Vercel as two separate projects from the same repo — the backend runs as a Vercel serverless function (`server/api/index.ts` wraps the Express app; see `server/vercel.json`'s rewrite that funnels every request to it).
 
-**2. Push this repo to GitHub**, then:
+**1. Database** — MongoDB Atlas (free M0 tier). Whitelist `0.0.0.0/0` in Atlas Network Access so Vercel's servers can reach it, since they don't have a fixed IP.
 
-**3. Backend on Render**
-- New + → Blueprint → point at this repo. Render reads `render.yaml` at the repo root and creates a `dreamhouse-api` web service with root directory `server`.
-- (No blueprint? New + → Web Service → root directory `server`, build command `npm install && npm run build`, start command `npm start`.)
-- Set env vars in the Render dashboard: `MONGODB_URI`, `JWT_SECRET` (any long random string), `CLIENT_URL` (set this **after** step 4, once you have the Vercel URL).
-- Render sets `PORT` automatically — the server already reads `process.env.PORT`.
-- Note: Render's free-tier filesystem is ephemeral, so uploaded Documents (`server/uploads/`) won't survive a redeploy/restart. For persistent file storage in production, swap the local disk storage in `server/src/controllers/documentController.ts` for an object store (e.g. S3-compatible) — not needed for a demo/personal deployment.
+**2. Push this repo to GitHub.**
 
-**4. Frontend on Vercel**
-- New Project → import this repo → set **Root Directory** to `client` (framework preset: Vite, auto-detected).
-- Env var: `VITE_API_URL` = `https://<your-render-service>.onrender.com/api`.
-- Deploy. `client/vercel.json` already handles React Router's client-side routes (SPA rewrite to `index.html`).
+**3. Backend project** (Vercel → New Project → import repo → **Root Directory** = `server`):
+- Env vars: `MONGODB_URI` (Atlas connection string), `JWT_SECRET` (any long random string), `CLIENT_URL` (the frontend's Vercel URL from step 4).
+- Note: Vercel's serverless filesystem is read-only outside `/tmp`, and `/tmp` doesn't persist between invocations — `server/src/utils/uploadsPath.ts` already redirects upload storage there when `process.env.VERCEL` is set, so uploads won't crash the function, but uploaded Documents won't reliably persist. For durable file storage, swap the local disk storage in `server/src/controllers/documentController.ts` for an object store (e.g. S3-compatible).
 
-**5. Close the loop** — copy the Vercel deployment URL into Render's `CLIENT_URL` env var and redeploy the backend, so CORS allows requests from your live frontend.
+**4. Frontend project** (Vercel → New Project → import the same repo again → **Root Directory** = `client`):
+- Env var: `VITE_API_URL` = `https://<your-backend-project>.vercel.app/api`.
+- `client/vercel.json` handles React Router's client-side routes (SPA rewrite to `index.html`).
+
+**5. Close the loop** — make sure the backend's `CLIENT_URL` matches the frontend's actual URL and the frontend's `VITE_API_URL` matches the backend's actual URL, then redeploy whichever one you changed last so CORS and API calls line up.
